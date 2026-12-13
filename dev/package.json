@@ -1,0 +1,8 @@
+{
+  "name": "chip-table-dev",
+  "private": true,
+  "type": "module",
+  "description": "Only for testing on your own computer. The site itself needs none of this.",
+  "scripts": { "start": "node server.mjs", "check": "node engine-check.mjs" },
+  "dependencies": { "aedes": "^2.1.0", "ws": "^8.18.0" }
+}

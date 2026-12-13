@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0a2a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Chip Table</title>
+<meta name="description" content="Virtual poker chips for real card games. Scan the table's QR code, take a seat, and bet with animated chips on your phone. Free, no accounts, no app.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ LANDING (no table in the link) ============ -->
+<section id="landing" class="screen">
+  <div class="hero">
+    <div class="hero-art" id="heroArt" aria-hidden="true"></div>
+    <h1 class="logo">Chip<br>Table</h1>
+    <p class="tag">Bring a deck of cards. Everyone scans one QR code and plays with virtual chips on their phone.</p>
+  </div>
+  <div class="land-actions">
+    <button class="btn gold big" id="newTableBtn">Make my table’s QR code</button>
+    <div class="join-code">
+      <input id="codeIn" maxlength="6" placeholder="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Table code">
+      <button class="btn" id="codeGo">Join</button>
+    </div>
+    <button class="btn ghost" id="localBtn">One phone, pass it around</button>
+    <div id="myTables"></div>
+    <ol class="how">
+      <li><b>Make a QR code once</b> and save it, print it or stick it on the chip box. It works every game night.</li>
+      <li><b>The first person to scan it is the host.</b> They pick the chips and blinds.</li>
+      <li><b>Everyone else scans the same code</b>, picks a seat and plays.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ CONNECTING ============ -->
+<section id="connecting" class="screen center">
+  <div class="spinner" aria-hidden="true"><i></i><i></i><i></i></div>
+  <p id="connMsg">Finding your table…</p>
+  <button class="btn ghost hide" id="connRetry">Try again</button>
+</section>
+
+<!-- ============ SETUP (host) ============ -->
+<section id="setup" class="screen scroll">
+  <div class="panel">
+    <h2>You’re the host</h2>
+    <p class="mute" id="setupSub">You’re the first one here. Set up the table, then friends scan the same QR code to join.</p>
+    <div id="resumeBox" class="hide card">
+      <p id="resumeTxt"></p>
+      <button class="btn" id="resumeBtn">Continue that game</button>
+    </div>
+    <label>Table name<input id="sName" maxlength="24" value="Poker night"></label>
+    <div id="hostProfile"></div>
+    <label class="switch"><input type="checkbox" id="sPlaying" checked><span>I’m playing too</span></label>
+    <h3>Starting chips</h3>
+    <div class="pills" data-for="sStart"><button>500</button><button>1000</button><button>2000</button><button>5000</button><button>10000</button></div>
+    <input id="sStart" type="number" inputmode="numeric" value="1000" min="1" aria-label="Starting chips">
+    <h3>Blinds</h3>
+    <div class="pills" data-for="sBlinds"><button>1/2</button><button>5/10</button><button>10/20</button><button>25/50</button><button>50/100</button></div>
+    <div class="row2"><label>Small<input id="sSb" type="number" inputmode="numeric" value="5" min="0"></label><label>Big<input id="sBb" type="number" inputmode="numeric" value="10" min="1"></label></div>
+    <h3>Blinds go up</h3>
+    <div class="pills radio" id="sLevel"><button data-v="0" class="on">Never</button><button data-v="10">10 min</button><button data-v="15">15 min</button><button data-v="20">20 min</button><button data-v="30">30 min</button></div>
+    <h3>Seats</h3>
+    <div class="pills radio" id="sSeats"><button data-v="6">6</button><button data-v="8">8</button><button data-v="9" class="on">9</button><button data-v="10">10</button></div>
+    <label class="switch"><input type="checkbox" id="sRebuys" checked><span>Allow rebuys</span></label>
+    <label>Money per buy-in (optional, for settling up)<input id="sCash" type="number" inputmode="decimal" min="0" placeholder="e.g. 20"></label>
+    <button class="btn gold big" id="setupGo">Open the table</button>
+  </div>
+</section>
+
+<!-- ============ JOIN ============ -->
+<section id="join" class="screen scroll">
+  <div class="panel">
+    <h2 id="joinTitle">Take a seat</h2>
+    <p class="mute" id="joinSub"></p>
+    <div id="joinProfile"></div>
+    <h3>Tap an empty seat</h3>
+    <div class="mini-table" id="seatPicker"></div>
+    <button class="btn gold big" id="joinGo" disabled>Sit down</button>
+    <button class="btn ghost" id="watchBtn">Just watch (use this screen as the table)</button>
+  </div>
+</section>
+
+<!-- ============ GAME ============ -->
+<section id="game" class="screen">
+  <header class="top">
+    <button class="icon" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="ttl"><b id="tName"></b><span id="tSub"></span></div>
+    <button class="icon" id="inviteBtn" aria-label="Invite players"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></button>
+  </header>
+  <div id="netBadge" class="hide">Reconnecting…</div>
+  <main id="tableArea">
+    <div class="felt" id="felt">
+      <div class="felt-logo">CHIP TABLE</div>
+    </div>
+    <div id="center">
+      <div id="stamp"></div>
+      <div id="hint"></div>
+      <div id="pot"><div class="pile" id="potPile"></div><div id="potAmt"></div></div>
+    </div>
+    <div id="seats"></div>
+    <div id="dbtn" class="dbtn hide">D</div>
+  </main>
+  <section id="sheet"></section>
+</section>
+
+<div id="fx" aria-hidden="true"></div>
+<div id="modal" class="modal hide" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<div id="toast" class="hide" role="status"></div>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
