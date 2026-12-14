@@ -1,2 +1,6 @@
 node_modules/
 chip-table.zip
+
+# Impeccable design skill (third-party tool, installed locally)
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
