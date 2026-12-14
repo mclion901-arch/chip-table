@@ -105,7 +105,7 @@ const COLORS = { 1: ['#e2e8f0', '#0f172a'], 5: ['#dc2626', '#fff'], 25: ['#16a34
 const TOKEN = { red: ['#fb7185', '#be123c'], blue: ['#60a5fa', '#1d4ed8'], green: ['#4ade80', '#15803d'], black: ['#64748b', '#1e293b'], purple: ['#c084fc', '#7e22ce'], orange: ['#fdba74', '#ea580c'], pink: ['#f9a8d4', '#db2777'], teal: ['#5eead4', '#0f766e'], ivory: ['#f1f5f9', '#94a3b8'], yellow: ['#fde047', '#ca8a04'] };
 const chipLabel = d => d >= 1000 ? (d / 1000) + 'K' : String(d);
 function chipFace(fill, ink, label, fs, cls = '') {
-  return `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${fill}"/><circle cx="50" cy="50" r="43" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="11.25 22.5" opacity=".95"/><circle cx="50" cy="50" r="33" fill="${fill}"/><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/><circle cx="50" cy="50" r="50" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/><text x="50" y="${50 + fs * 0.35}" text-anchor="middle" font-family="Inter Tight,Inter,sans-serif" font-weight="700" font-size="${fs}" fill="${ink}" letter-spacing="-1">${label}</text></svg>`;
+  return `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${fill}"/><circle cx="50" cy="50" r="43" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="11.25 22.5" opacity=".95"/><circle cx="50" cy="50" r="33" fill="${fill}"/><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/><circle cx="50" cy="50" r="50" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/><text x="50" y="${50 + fs * 0.35}" text-anchor="middle" font-family="Barlow Semi Condensed,Barlow,sans-serif" font-weight="700" font-size="${fs}" fill="${ink}" letter-spacing="-1">${label}</text></svg>`;
 }
 function chipSVG(d) { const [c, t] = COLORS[d] || ['#888', '#fff']; const lab = chipLabel(d); return chipFace(c, t, lab, lab.length > 3 ? 24 : lab.length > 2 ? 27 : 32); }
 const initials = name => { const w = String(name || '?').trim().split(/\s+/); return esc(((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase()); };
@@ -113,7 +113,7 @@ let gid = 0;
 function tokenSVG(av, name) {
   const [a, b] = TOKEN[av] || TOKEN.red; const i = initials(name); const id = 'g' + (++gid);
   const ink = av === 'ivory' || av === 'yellow' ? '#0b0f17' : '#fff';
-  return `<svg class="tok" viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#${id})"/><circle cx="50" cy="50" r="49" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/><text x="50" y="${i.length > 1 ? 61 : 63}" text-anchor="middle" font-family="Inter Tight,Inter,sans-serif" font-weight="700" font-size="${i.length > 1 ? 34 : 40}" fill="${ink}" letter-spacing="-1">${i}</text></svg>`;
+  return `<svg class="tok" viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#${id})"/><circle cx="50" cy="50" r="49" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/><text x="50" y="${i.length > 1 ? 61 : 63}" text-anchor="middle" font-family="Barlow Semi Condensed,Barlow,sans-serif" font-weight="700" font-size="${i.length > 1 ? 34 : 40}" fill="${ink}" letter-spacing="-1">${i}</text></svg>`;
 }
 function pileHTML(n, maxStacks = 4) {
   if (!n) return '';
@@ -389,7 +389,7 @@ const boardOf = st => (st.v ? st.v.board : st.street === 'idle' && st.vlast ? st
    LANDING
    ===================================================================== */
 function renderLanding() {
-  const stacks = [[1000, 6], [100, 9], [25, 7], [5, 11], [500, 4]];
+  const stacks = [[1000, 6], [100, 9], [25, 7], [5, 11], [100, 5]];
   $('#heroArt').innerHTML = `<div class="stacks">${stacks.map(([d, k]) => `<div class="stack" style="transform:scale(2.2);margin:0 14px">${`<i class="disc" style="--c:${COLORS[d][0]}"></i>`.repeat(k)}</div>`).join('')}</div>`;
   const mt = store.get('ct-tables', []).filter(t => t.code && t.code.length >= 16);
   $('#myTables').innerHTML = mt.length ? '<h3>Your tables</h3>' + mt.slice(0, 4).map(t => `<div class="tbl"><span><b class="num">${esc(t.name || 'Table')}</b><span class="mute">${esc(X.pretty(t.code).slice(0, 4))}</span></span><span><button class="btn ghost" data-qr="${esc(t.code)}">QR</button> <a class="btn" href="?t=${encodeURIComponent(t.code)}">Open</a></span></div>`).join('') : '';
@@ -778,7 +778,7 @@ function floatText(at, txt) {
 }
 function banner(html, ms = 2400) {
   const el = document.createElement('div'); el.className = 'banner'; el.innerHTML = html; $('#fx').append(el);
-  el.animate([{ transform: 'translate(-50%,-50%) scale(2.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .15 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .85 }, { transform: 'translate(-50%,-70%) scale(.9)', opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'forwards' }).onfinish = () => el.remove();
+  el.animate([{ transform: 'translate(-50%,-50%) scale(2.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .15 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .85 }, { transform: 'translate(-50%,-70%) scale(.9)', opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' }).onfinish = () => el.remove();
 }
 function burst(at) {
   if (!at || reduced()) return;
@@ -940,7 +940,7 @@ function turnSheet(n, p) {
     <div class="mystack"><span class="num" id="myStackNum">${fmt(p.stack)}</span><small>${forOther ? 'their' : 'your'} chips</small></div></div>
   ${raiseOK ? `<div class="srow"><div class="amount" id="amountBox"><div><div class="lbl" id="amtLbl"></div><div class="val" id="amtVal"></div></div><div class="swipe" id="amtHint"></div></div></div>
   <div class="rack" id="tray">${d.map(v => `<button class="chipbtn" data-chip="${v}" aria-label="Add ${v}">${chipSVG(v)}</button>`).join('')}</div>
-  <div class="srow quick"><button data-q="min">Min</button><button data-q="half">½ pot</button><button data-q="pot">Pot</button><button data-q="all">All in</button><button class="clr" data-q="clr" aria-label="Clear the bet">Clear</button></div>`
+  <div class="srow quick"><button data-q="min">Min</button><button data-q="half">½ pot</button><button data-q="pot">Pot</button><button data-q="all">All in</button></div>`
     : (p.acted && owe > 0 ? `<p class="mute" style="font-size:14px;margin-top:8px">That all-in was smaller than a full raise, so you can call or fold but not raise.</p>` : '')}
   <div class="srow acts"><button class="btn fold" data-do="fold">Fold</button><button class="btn gold" id="primary" data-do="primary"></button></div>`;
 }
@@ -964,9 +964,9 @@ function updateBetUI() {
   if (btn) { btn.textContent = m.pr.label; btn.disabled = !!m.pr.off; btn.classList.toggle('allin', !!m.pr.allin); }
   const lbl = $('#amtLbl');
   if (lbl) {
-    lbl.textContent = ui.add ? (S.cb ? 'Raise to' : 'Bet') : (m.owe > 0 ? 'Tap chips to raise' : 'Tap chips to bet');
+    lbl.textContent = ui.add ? (S.cb ? 'Raise to' : 'Bet') + (m.pr.off ? '' : ', or swipe up') : (m.owe > 0 ? 'Tap chips to raise' : 'Tap chips to bet');
     $('#amtVal').textContent = ui.add ? fmt(m.total) : (m.owe > 0 ? 'Call ' + fmt(m.owe) : 'Check');
-    $('#amtHint').innerHTML = ui.add && !m.pr.off ? 'Swipe up<br>to bet' : 'Tap to<br>type it';
+    $('#amtHint').innerHTML = ui.add ? '<button class="clrx" data-q="clr">Clear</button>' : 'Tap to<br>type it';
   }
   $$('#tray .chipbtn').forEach(b => { b.disabled = ui.add >= m.p.stack; });
   const sn = $('#myStackNum'); if (sn) sn.textContent = fmt(m.p.stack - ui.add);
@@ -1036,7 +1036,7 @@ $('#sheet').addEventListener('click', async e => {
   if (act === 'showmine') { const k = hk[`${S.gid}:${S.hand}:${me}`]; if (k) await dispatch('show', { d: k.d }); return; }
 });
 let swipe = null;
-$('#sheet').addEventListener('pointerdown', e => { if (e.target.closest('#amountBox')) swipe = { y: e.clientY, x: e.clientX, done: false }; });
+$('#sheet').addEventListener('pointerdown', e => { if (e.target.closest('#amountBox') && !e.target.closest('button')) swipe = { y: e.clientY, x: e.clientX, done: false }; });
 $('#sheet').addEventListener('pointermove', e => {
   if (!swipe || swipe.done) return;
   const dy = e.clientY - swipe.y;
