@@ -101,15 +101,20 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.screen === 'game') { keepAwake(); drive(); } });
 
 /* ---------------- chips, player tokens, cards ---------------- */
-const COLORS = { 1: ['#ece3cf', '#2b2b2b'], 5: ['#c8332b', '#fff'], 25: ['#23925a', '#fff'], 100: ['#1c1c1f', '#fff'], 500: ['#7440b0', '#fff'], 1000: ['#f2c230', '#3a2500'], 5000: ['#e07a1f', '#fff'], 25000: ['#2f6fca', '#fff'], 100000: ['#d9488f', '#fff'] };
-const TOKEN = { red: ['#c8332b', '#fff'], blue: ['#2f6fca', '#fff'], green: ['#23925a', '#fff'], black: ['#1c1c1f', '#fff'], purple: ['#7440b0', '#fff'], orange: ['#e07a1f', '#fff'], pink: ['#d9488f', '#fff'], teal: ['#1a9a9a', '#fff'], ivory: ['#ece3cf', '#2b2018'], yellow: ['#f2c230', '#2b2018'] };
+const COLORS = { 1: ['#e2e8f0', '#0f172a'], 5: ['#dc2626', '#fff'], 25: ['#16a34a', '#fff'], 100: ['#1f2937', '#fff'], 500: ['#7c3aed', '#fff'], 1000: ['#eab308', '#1a1300'], 5000: ['#ea580c', '#fff'], 25000: ['#2563eb', '#fff'], 100000: ['#db2777', '#fff'] };
+const TOKEN = { red: ['#fb7185', '#be123c'], blue: ['#60a5fa', '#1d4ed8'], green: ['#4ade80', '#15803d'], black: ['#64748b', '#1e293b'], purple: ['#c084fc', '#7e22ce'], orange: ['#fdba74', '#ea580c'], pink: ['#f9a8d4', '#db2777'], teal: ['#5eead4', '#0f766e'], ivory: ['#f1f5f9', '#94a3b8'], yellow: ['#fde047', '#ca8a04'] };
 const chipLabel = d => d >= 1000 ? (d / 1000) + 'K' : String(d);
 function chipFace(fill, ink, label, fs, cls = '') {
-  return `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="${fill}"/><circle cx="50" cy="50" r="42" fill="none" stroke="#fff" stroke-width="11" stroke-dasharray="16.5 16.5" opacity=".9"/><circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="2"/><circle cx="50" cy="50" r="31" fill="${fill}" stroke="rgba(255,255,255,.55)" stroke-width="2.5" stroke-dasharray="3 3"/><text x="50" y="${50 + fs * 0.36}" text-anchor="middle" font-family="Big Shoulders Display,Arial Narrow,sans-serif" font-weight="800" font-size="${fs}" fill="${ink}">${label}</text></svg>`;
+  return `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${fill}"/><circle cx="50" cy="50" r="43" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="11.25 22.5" opacity=".95"/><circle cx="50" cy="50" r="33" fill="${fill}"/><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/><circle cx="50" cy="50" r="50" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/><text x="50" y="${50 + fs * 0.35}" text-anchor="middle" font-family="Inter Tight,Inter,sans-serif" font-weight="700" font-size="${fs}" fill="${ink}" letter-spacing="-1">${label}</text></svg>`;
 }
-function chipSVG(d) { const [c, t] = COLORS[d] || ['#888', '#fff']; const lab = chipLabel(d); return chipFace(c, t, lab, lab.length > 3 ? 26 : lab.length > 2 ? 30 : 36); }
+function chipSVG(d) { const [c, t] = COLORS[d] || ['#888', '#fff']; const lab = chipLabel(d); return chipFace(c, t, lab, lab.length > 3 ? 24 : lab.length > 2 ? 27 : 32); }
 const initials = name => { const w = String(name || '?').trim().split(/\s+/); return esc(((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase()); };
-function tokenSVG(av, name) { const [c, t] = TOKEN[av] || TOKEN.red; const i = initials(name); return chipFace(c, t, i, i.length > 1 ? 30 : 38, 'tok'); }
+let gid = 0;
+function tokenSVG(av, name) {
+  const [a, b] = TOKEN[av] || TOKEN.red; const i = initials(name); const id = 'g' + (++gid);
+  const ink = av === 'ivory' || av === 'yellow' ? '#0b0f17' : '#fff';
+  return `<svg class="tok" viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#${id})"/><circle cx="50" cy="50" r="49" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/><text x="50" y="${i.length > 1 ? 61 : 63}" text-anchor="middle" font-family="Inter Tight,Inter,sans-serif" font-weight="700" font-size="${i.length > 1 ? 34 : 40}" fill="${ink}" letter-spacing="-1">${i}</text></svg>`;
+}
 function pileHTML(n, maxStacks = 4) {
   if (!n) return '';
   return E.breakdown(n).slice(0, maxStacks).map(([d, k]) => `<div class="stack">${`<i class="disc" style="--c:${(COLORS[d] || COLORS[1])[0]}"></i>`.repeat(Math.min(k, 9))}</div>`).join('');
@@ -410,7 +415,7 @@ function profileHTML(prefix) {
   const taken = new Set(S ? E.seated(S).filter(p => p.id !== me || ui.addingLocal).map(p => p.av) : []);
   if (!prof.av || taken.has(prof.av)) prof.av = E.AVATARS.find(a => !taken.has(a)) || E.AVATARS[0];
   return `<label>Your name<input id="${prefix}Nm" maxlength="14" autocomplete="nickname" placeholder="What friends call you" value="${esc(prof.name)}"></label>
-  <h3>Your chip colour</h3><div class="tokens" id="${prefix}Av">${E.AVATARS.map(a => `<button type="button" data-av="${a}" class="${a === prof.av ? 'on' : ''} ${taken.has(a) ? 'taken' : ''}" ${taken.has(a) ? 'disabled' : ''} aria-label="${a} chip">${tokenSVG(a, prof.name || '?')}</button>`).join('')}</div>`;
+  <h3>Your colour</h3><div class="tokens" id="${prefix}Av">${E.AVATARS.map(a => `<button type="button" data-av="${a}" class="${a === prof.av ? 'on' : ''} ${taken.has(a) ? 'taken' : ''}" ${taken.has(a) ? 'disabled' : ''} aria-label="${a}">${tokenSVG(a, prof.name || '?')}</button>`).join('')}</div>`;
 }
 function bindProfile(prefix, onChange) {
   const nm = $('#' + prefix + 'Nm');
@@ -1086,22 +1091,22 @@ function qrCanvas(text, scale = 10) {
   const q = qrcode(0, 'M'); q.addData(text); q.make();
   const n = q.getModuleCount(), pad = 2, cv = document.createElement('canvas');
   cv.width = cv.height = (n + pad * 2) * scale;
-  const x = cv.getContext('2d'); x.fillStyle = '#f1e8d6'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#23160f';
+  const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#0a0d12';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + pad) * scale, (r + pad) * scale, scale, scale);
   return cv;
 }
 function posterPNG(code, url) {
   const qr = qrCanvas(url, 12), W = 900, H = 1200, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d');
-  x.fillStyle = '#23160f'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#1b4068'; x.beginPath(); x.ellipse(W / 2, H + 160, W * 0.75, 560, 0, 0, Math.PI * 2); x.fill();
-  x.strokeStyle = '#5c1e1c'; x.lineWidth = 34; x.stroke();
-  x.fillStyle = '#f1e8d6'; x.textAlign = 'center'; x.font = '900 120px "Big Shoulders Display", sans-serif'; x.fillText('Chip Table', W / 2, 160);
-  x.fillStyle = '#ffcf33'; x.font = '700 40px "Atkinson Hyperlegible", sans-serif'; x.fillText('Scan to take a seat', W / 2, 230);
-  const s = 640; x.fillStyle = '#f1e8d6'; x.fillRect((W - s) / 2 - 20, 280, s + 40, s + 40);
+  x.fillStyle = '#0a0d12'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#0b6b43'; x.beginPath(); x.ellipse(W / 2, H + 160, W * 0.75, 560, 0, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#151b25'; x.lineWidth = 34; x.stroke();
+  x.fillStyle = '#f1f5f9'; x.textAlign = 'center'; x.font = '700 110px "Inter Tight", sans-serif'; x.fillText('Chip Table', W / 2, 160);
+  x.fillStyle = '#f5a524'; x.font = '600 40px Inter, sans-serif'; x.fillText('Scan to take a seat', W / 2, 230);
+  const s = 640; x.fillStyle = '#ffffff'; x.fillRect((W - s) / 2 - 20, 280, s + 40, s + 40);
   x.imageSmoothingEnabled = false; x.drawImage(qr, (W - s) / 2, 300, s, s);
-  x.fillStyle = '#f1e8d6'; x.font = '700 30px "Atkinson Hyperlegible", sans-serif'; x.fillText('Whoever scans first is the host', W / 2, 1050);
-  x.fillStyle = '#b8a68b'; x.font = '700 34px "Big Shoulders Display", sans-serif'; x.fillText(X.pretty(code), W / 2, 1110);
+  x.fillStyle = '#e2e8f0'; x.font = '600 30px Inter, sans-serif'; x.fillText('Whoever scans first is the host', W / 2, 1050);
+  x.fillStyle = '#8a95a5'; x.font = '600 32px "Inter Tight", sans-serif'; x.fillText(X.pretty(code), W / 2, 1110);
   return cv.toDataURL('image/png');
 }
 function openInvite(code = room, fromLanding = false) {
