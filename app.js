@@ -442,6 +442,7 @@ function showSetup() {
     setRadio('#sLevel', prev.levelMins); setRadio('#sSeats', Math.min(8, Math.max(3, prev.seats))); setRadio('#sTimer', prev.turnSecs || 0); setRadio('#sMode', prev.mode || 'real');
   }
   updateModeNote();
+  syncPresets();
   const stale = S && S.status === 'live';
   $('#resumeBox').classList.toggle('hide', !stale || ui.local);
   if (stale) {
@@ -466,7 +467,15 @@ $$('.pills[data-for]').forEach(g => g.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; snd.click();
   if (g.dataset.for === 'sStart') $('#sStart').value = b.textContent;
   else { const [a, c] = b.textContent.split('/'); $('#sSb').value = a; $('#sBb').value = c; }
+  syncPresets();
 }));
+/** Highlight the preset that matches what's in the boxes (none if a custom value was typed). */
+function syncPresets() {
+  $$('.pills[data-for="sStart"] button').forEach(b => b.classList.toggle('on', +b.textContent === +$('#sStart').value));
+  $$('.pills[data-for="sBlinds"] button').forEach(b => { const [a, c] = b.textContent.split('/'); b.classList.toggle('on', +a === +$('#sSb').value && +c === +$('#sBb').value); });
+}
+['#sStart', '#sSb', '#sBb'].forEach(id => $(id).addEventListener('input', syncPresets));
+syncPresets();
 $('#resumeBtn').onclick = async () => {
   if (mine()) { if (!isHost()) await dispatch('host', { pid: me, claim: true }); enterGame(); }
   else showJoin();
