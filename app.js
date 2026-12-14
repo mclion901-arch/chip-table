@@ -414,8 +414,9 @@ $('#localBtn').onclick = () => startLocal();
 function profileHTML(prefix) {
   const taken = new Set(S ? E.seated(S).filter(p => p.id !== me || ui.addingLocal).map(p => p.av) : []);
   if (!prof.av || taken.has(prof.av)) prof.av = E.AVATARS.find(a => !taken.has(a)) || E.AVATARS[0];
-  return `<label>Your name<input id="${prefix}Nm" maxlength="14" autocomplete="nickname" placeholder="What friends call you" value="${esc(prof.name)}"></label>
-  <h3>Your colour</h3><div class="tokens" id="${prefix}Av">${E.AVATARS.map(a => `<button type="button" data-av="${a}" class="${a === prof.av ? 'on' : ''} ${taken.has(a) ? 'taken' : ''}" ${taken.has(a) ? 'disabled' : ''} aria-label="${a}">${tokenSVG(a, prof.name || '?')}</button>`).join('')}</div>`;
+  const other = ui.addingLocal && prefix === 'j';
+  return `<label>${other ? 'Next player’s name' : 'Your name'}<input id="${prefix}Nm" maxlength="14" autocomplete="${other ? 'off' : 'nickname'}" placeholder="${other ? 'e.g. Ana' : 'What friends call you'}" value="${esc(prof.name)}"></label>
+  <h3>${other ? 'Their colour' : 'Your colour'}</h3><div class="tokens" id="${prefix}Av">${E.AVATARS.map(a => `<button type="button" data-av="${a}" class="${a === prof.av ? 'on' : ''} ${taken.has(a) ? 'taken' : ''}" ${taken.has(a) ? 'disabled' : ''} aria-label="${a}">${tokenSVG(a, prof.name || '?')}</button>`).join('')}</div>`;
 }
 function bindProfile(prefix, onChange) {
   const nm = $('#' + prefix + 'Nm');
@@ -498,10 +499,10 @@ function showJoin() {
   ui.pick = null;
   const p = mine();
   if (p && !ui.addingLocal) ui.pick = p.seat;
-  $('#joinTitle').textContent = ui.addingLocal ? 'Add players' : p ? 'Your seat' : 'Take a seat';
+  $('#joinTitle').textContent = ui.addingLocal ? 'Who’s playing?' : p ? 'Your seat' : 'Take a seat';
   $('#joinProfile').innerHTML = profileHTML('j');
   bindProfile('j', () => { updateJoinBtn(); renderJoin(); });
-  $('#watchBtn').textContent = ui.addingLocal ? 'Done, start playing' : 'Just watch on this screen';
+  $('#watchBtn').textContent = ui.addingLocal ? 'Done adding players' : 'Just watch on this screen';
   $('#watchBtn').classList.toggle('hide', !!p && !ui.addingLocal);
   show('join');
   renderJoin();
@@ -530,7 +531,13 @@ function dealCardHTML() {
 }
 function renderJoin() {
   if (!S) return;
-  $('#dealCard').innerHTML = ui.addingLocal ? `<p class="lead">${E.seated(S).length} at the table. Add each player, then start.</p>` : dealCardHTML();
+  if (ui.addingLocal) {
+    const ps = E.seated(S), n = ps.length;
+    $('#dealCard').innerHTML = `<p class="lead">Everyone plays on this one phone. Add each person at the table here, then pass the phone to whoever’s turn it is.</p>
+      <div class="local-list">${ps.map(p => `<span class="lp"><span class="mtok">${tokenSVG(p.av, p.name)}</span>${esc(p.name)}</span>`).join('')}</div>
+      <button class="btn gold big" id="localStart" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Add at least one more player' : `Start playing with ${n} players`}</button>`;
+    $('#localStart').onclick = () => $('#watchBtn').click();
+  } else $('#dealCard').innerHTML = dealCardHTML();
   const N = S.cfg.seats, el = $('#seatPicker');
   let h = '<div class="felt"></div>';
   for (let k = 0; k < N; k++) {
@@ -546,13 +553,15 @@ function renderJoin() {
 function updateJoinBtn() {
   const b = $('#joinGo');
   b.disabled = ui.pick == null || !prof.name;
-  b.textContent = ui.pick == null ? 'Tap an empty seat' : !prof.name ? 'Type your name' : ui.addingLocal ? `Add ${prof.name}` : mine() ? 'Save' : `Sit down with ${fmt(S ? S.cfg.start : 0)} chips`;
+  b.textContent = ui.pick == null ? (ui.addingLocal ? 'Tap a seat for them' : 'Tap an empty seat') : !prof.name ? (ui.addingLocal ? 'Type their name' : 'Type your name') : ui.addingLocal ? `Add ${prof.name}` : mine() ? 'Save' : `Sit down with ${fmt(S ? S.cfg.start : 0)} chips`;
 }
 $('#seatPicker').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; ui.pick = +b.dataset.k; snd.click(); buzz(10); renderJoin(); });
 $('#joinGo').onclick = async () => {
   if (ui.pick == null) return;
   if (ui.addingLocal) {
-    const ok = await dispatch('sit', { pid: 'g_' + rid(8), name: prof.name, av: prof.av, seat: ui.pick });
+    const seat = ui.pick; ui.pick = null;   // the seat is about to be filled: don't warn that it was "taken"
+    const ok = await dispatch('sit', { pid: 'g_' + rid(8), name: prof.name, av: prof.av, seat });
+    if (!ok) ui.pick = seat;
     if (ok) { prof = { name: '', av: '' }; ui.pick = null; showJoin(); setTimeout(() => $('#jNm').focus(), 50); }
     return;
   }
@@ -570,7 +579,7 @@ function seatXY(k, N, myk, rx = 0.37, ry = 0.385) {
   const a = Math.PI / 2 + (k - myk) * 2 * Math.PI / N;
   return [50 + Math.cos(a) * rx * 100, 50 + Math.sin(a) * ry * 100, a];
 }
-function enterGame() { show('game'); if (!ui.local) net && net.presence(); }
+function enterGame() { $('#inviteBtn').classList.toggle('hide', ui.local); show('game'); if (!ui.local) net && net.presence(); }
 const seatEls = new Map();
 function mySlot() { const p = mine(); return ui.local ? (E.byId(S, S.turn)?.seat ?? E.byId(S, S.host)?.seat ?? 0) : p ? p.seat : 0; }
 function anchor(p, kind) {
@@ -876,7 +885,7 @@ function strengthHTML(pid, n) {
 }
 function meLine(n) {
   const p = mine();
-  if (ui.local) return `<div class="who">Pass the phone<small>${E.seated(n).length} players at the table</small></div>`;
+  if (ui.local) { const k = E.seated(n).length; return `<div class="who">Pass the phone<small>${k} player${k === 1 ? '' : 's'} at the table</small></div>`; }
   if (!p) return `<div class="who">You’re watching<small>${isHost() ? 'You’re the host' : ''}</small></div><button class="btn gold" data-do="sit">Take a seat</button>`;
   const busted = p.stack === 0 && !(E.handActive(n) && p.inHand && !p.folded);
   const status = p.out ? 'Sitting out' : busted ? 'Out of chips' : p.rb ? `Rebuy of ${fmt(p.rb)} after this hand` : E.handActive(n) && !p.inHand ? 'You’re in from the next hand' : E.handActive(n) && p.folded ? 'You folded' : (isHost() ? 'You’re the host' : '');
@@ -903,7 +912,9 @@ function idleSheet(n) {
   const canShow = !ui.local && n.vlast && n.vlast.parts.includes(me) && !n.vlast.shown[me] && holeCards(me, n);
   return `<div class="srow">${meLine(n)}</div>
   ${canShow ? `<div class="srow"><button class="btn ghost" data-do="showmine" style="flex:1">Show my cards to the table</button></div>` : ''}
-  ${canDeal ? `<div class="srow"><button class="btn gold big" data-do="deal" ${enough ? '' : 'disabled'}>${enough ? (n.hand ? 'Deal next hand' : 'Deal first hand') : 'Waiting for players…'}</button></div>
+  ${ui.local && !enough ? `<div class="srow"><button class="btn gold big" data-do="addlocal">Add players</button></div>
+  <div class="srow"><small class="mute" style="flex:1;text-align:center">You need at least two players with chips.</small></div>` : ''}
+  ${canDeal && !(ui.local && !enough) ? `<div class="srow"><button class="btn gold big" data-do="deal" ${enough ? '' : 'disabled'}>${enough ? (n.hand ? 'Deal next hand' : 'Deal first hand') : 'Waiting for players…'}</button></div>
   <div class="srow"><small class="mute" style="flex:1;text-align:center">${enough && nd ? `${esc(nd.name)} has the button. Blinds ${E.blinds(n).sb}/${E.blinds(n).bb}.` : 'Friends scan the same QR code to join.'}</small></div>` : ''}`;
 }
 function showdownSheet(n) {
@@ -1026,6 +1037,7 @@ $('#sheet').addEventListener('click', async e => {
   if (act === 'award') { const pi = S.pots.findIndex(pt => !pt.won); const w = ui.sel.filter(id => S.pots[pi].el.includes(id)); if (await dispatch('award', { pot: pi, winners: w })) ui.sel = []; return; }
   if (act === 'rebuy') return dispatch('rebuy', { pid: me });
   if (act === 'sit') return showJoin();
+  if (act === 'addlocal') { ui.addingLocal = true; prof = { name: '', av: '' }; return showJoin(); }
   if (act === 'actfor') { ui.actFor = S.turn; render(null, S); return; }
   if (act === 'clock') { await dispatch('clock', { pid: S.turn, secs: 30 }); return; }
   if (act === 'nudge') { net && net.pub(net.topics.fx, { k: 'nudge', to: S.turn, from: prof.name }); toast('Nudged'); b.disabled = true; return; }
@@ -1159,6 +1171,7 @@ $('#menuBtn').onclick = () => {
     ${p && !ui.local ? item('rebuy', `Rebuy ${fmt(S.cfg.start)} chips`, S.cfg.rebuys ? '' : 'Rebuys are off') : ''}
     ${p && !ui.local ? item('sitout', p.out ? 'Deal me back in' : 'Sit out for a bit') : ''}
     ${p && !ui.local ? item('seat', 'Change seat, name or colour') : ''}
+    ${ui.local ? item('addlocal', 'Add players') : ''}
     ${host || ui.local ? item('host', 'Host controls', 'Blinds, cards, timer, players, end the game') : ''}
     ${hostQuiet ? item('claim', 'Become the host', 'The host has been away for a while') : ''}
     ${item('sound', ui.sound ? 'Sound is on' : 'Sound is off', 'Tap to switch')}
@@ -1177,6 +1190,7 @@ $('#menuBtn').onclick = () => {
     if (m === 'sitout') { closeModal(); return dispatch('sitout', { pid: me, out: !p.out }); }
     if (m === 'seat') { closeModal(); return showJoin(); }
     if (m === 'host') return openHost();
+    if (m === 'addlocal') { closeModal(); ui.addingLocal = true; prof = { name: '', av: '' }; return showJoin(); }
     if (m === 'claim') { closeModal(); return dispatch('host', { pid: me, claim: true }); }
     if (m === 'sound') { ui.sound = !ui.sound; store.set('ct-sound', ui.sound); closeModal(); toast(ui.sound ? 'Sound on' : 'Sound off'); return; }
     if (m === 'watch') { ui.watch = !ui.watch; document.body.classList.toggle('watch', ui.watch); closeModal(); if (!ui.watch && !mine()) showJoin(); else render(null, S); return; }

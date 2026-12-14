@@ -370,3 +370,7 @@ p, li, .who small, .lead { text-wrap: pretty; }
 .amount .clrx { min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--s2); color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
 ::selection { background: rgba(245,165,36,.35); }
 input { caret-color: var(--amber); }
+
+.local-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.local-list .lp { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; border-radius: 99px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-size: 14px; }
+.local-list .mtok svg { width: 24px; height: 24px; display: block; border-radius: 50%; }
