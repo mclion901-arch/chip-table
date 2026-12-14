@@ -1,26 +1,27 @@
-/* Chip Table: sleek pro-club look.
+/* Chip Table: Glass. Frosted, layered panels over a deep green table (Apple Liquid Glass inspired).
+   Earlier pro-club notes:
    Graphite room, matte emerald table with one fine rim, glass name plates,
    amber for "your move", mint for whose turn it is. */
 :root {
-  --bg: #0a0d12;
-  --bg-2: #0f131a;
-  --s1: #141922;          /* surfaces */
-  --s2: #1a2029;
-  --s3: #232a35;
-  --line: rgba(255,255,255,.07);
-  --line-2: rgba(255,255,255,.12);
-  --ink: #e8edf3;
-  --mute: #a1abb9;
-  --dim: #8590a0;
-  --felt: #0d7a4b;
-  --felt-2: #06462b;
-  --amber: #f5a524;
-  --amber-2: #d98a0b;
-  --mint: #2ee59d;
-  --red: #f26d6d;
-  --chip-ring: #fcd34d;
-  --num: "Barlow Semi Condensed", Barlow, system-ui, sans-serif;
-  --text: Barlow, system-ui, -apple-system, sans-serif;
+  --bg: #061512;
+  --bg-2: rgba(0,0,0,.28);
+  --s1: rgba(255,255,255,.09);          /* surfaces */
+  --s2: rgba(255,255,255,.13);
+  --s3: rgba(255,255,255,.2);
+  --line: rgba(255,255,255,.14);
+  --line-2: rgba(255,255,255,.22);
+  --ink: #f5f7f6;
+  --mute: rgba(255,255,255,.72);
+  --dim: rgba(255,255,255,.6);
+  --felt: #156b51;
+  --felt-2: #0b3f31;
+  --amber: #ffffff;
+  --amber-2: #e8ecea;
+  --mint: #8ef0c4;
+  --red: #ff8a8a;
+  --chip-ring: #ffd54a;
+  --num: Figtree, system-ui, -apple-system, sans-serif;
+  --text: Figtree, system-ui, -apple-system, sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   color-scheme: dark;
@@ -374,3 +375,94 @@ input { caret-color: var(--amber); }
 .local-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .local-list .lp { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; border-radius: 99px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-size: 14px; }
 .local-list .mtok svg { width: 24px; height: 24px; display: block; border-radius: 50%; }
+
+
+/* =================== Glass =================== */
+:root { --glass: rgba(255,255,255,.1); --glass-2: rgba(255,255,255,.16); --blur: blur(24px) saturate(150%); --dark-ink: #0b1512; }
+body { background: radial-gradient(90% 60% at 50% 28%, #0f3d33 0, #071a17 55%, #030807 100%) fixed; }
+.glass, .btn, .pills button, .quick button, .textbtn, .icon, .amount, .rack, .potline, .resume, .deal-card, input, #toast, .menu button, .prow .ctl button { -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+/* buttons: pills; the main action is solid white */
+.btn { border-radius: 999px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255,255,255,.12); }
+.btn.gold { background: #fff; background-color: #fff; color: var(--dark-ink); box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+.btn.gold:disabled { background: rgba(255,255,255,.35); color: rgba(11,21,18,.7); }
+.btn.red { box-shadow: inset 0 0 0 1px rgba(255,138,138,.55); }
+.btn.allin { background: linear-gradient(180deg, #ff8a8a, #e5484d) !important; background-color: #e5484d !important; color: #fff !important; box-shadow: 0 8px 22px rgba(0,0,0,.35) !important; }
+.textbtn, .icon { border-radius: 999px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+.icon { width: 40px; height: 40px; }
+input { background: rgba(0,0,0,.25); border-color: var(--line); border-radius: 14px; }
+input:focus { border-color: rgba(255,255,255,.5); }
+.pills button { border-radius: 999px; background: var(--glass); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); }
+.pills button.on { background: #fff; color: var(--dark-ink); box-shadow: none; }
+.switch input { background: rgba(255,255,255,.2); }
+.switch input:checked { background: var(--mint); }
+button:focus-visible, input:focus-visible, a:focus-visible { outline-color: #fff; }
+::selection { background: rgba(255,255,255,.3); }
+input { caret-color: #fff; }
+.how li::marker, .logo span { color: var(--mint); }
+.logo { color: #fff; }
+/* landing */
+.hero-art { background: radial-gradient(60% 40% at 50% 22%, #22906c 0, var(--felt) 35%, var(--felt-2) 75%); box-shadow: 0 0 0 1px rgba(255,255,255,.18), inset 0 1px 0 rgba(255,255,255,.25); }
+/* setup / join cards */
+.resume, .deal-card { background: var(--glass); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255,255,255,.12); border-radius: 22px; }
+.tokens button.on { box-shadow: 0 0 0 3px #071a17, 0 0 0 5px #fff; }
+.local-list .lp { background: var(--glass); }
+/* table */
+.felt { background: radial-gradient(65% 55% at 50% 40%, #1f8a66 0, var(--felt) 55%, var(--felt-2) 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 30px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 60px rgba(0,0,0,.35); }
+.felt::after { border-color: rgba(255,255,255,.08); }
+#stamp { color: rgba(255,255,255,.85); }
+#potAmt { background: rgba(255,255,255,.16); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); padding: 3px 14px; font-size: 15px; }
+.av { box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+.av .tokwrap svg { box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.seat.turn .av { box-shadow: 0 0 0 3px #071a17, 0 0 0 5px #fff, 0 6px 16px rgba(0,0,0,.45); }
+.av .ring { box-shadow: 0 0 0 2px #fff; }
+.av svg.timer circle { stroke: #fff; }
+.av .dot { box-shadow: 0 0 0 2.5px #071a17; }
+.nm, .st { background: rgba(255,255,255,.12); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.nm { color: rgba(255,255,255,.82); font-weight: 600; border-radius: 12px 12px 0 0; }
+.st { border-radius: 0 0 12px 12px; font-weight: 800; }
+.seat.up .st { border-radius: 12px 12px 0 0; }
+.seat.up .nm { border-radius: 0 0 12px 12px; }
+.seat.me .nm { color: #fff; }
+.seat.sel .av, .seat.pick .av { box-shadow: 0 0 0 3px #071a17, 0 0 0 5px #fff; }
+@keyframes pickglow { to { box-shadow: 0 0 0 3px #071a17, 0 0 0 6px #fff, 0 6px 16px rgba(0,0,0,.45); } }
+.tagb { background: rgba(255,255,255,.2); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.tagb.allin { background: #e5484d; }
+.bet .amt { background: rgba(0,0,0,.45); box-shadow: none; }
+.bet.ghost .amt { background: #fff; color: var(--dark-ink); }
+.slot.pickable { box-shadow: inset 0 0 0 1.5px #fff; color: #fff; background: rgba(255,255,255,.1); }
+.slot.chosen { box-shadow: 0 0 0 3px #071a17, 0 0 0 5px #fff; }
+.dbtn { background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.4); }
+.card { background: rgba(255,255,255,.95); border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+.card.r { color: #e0314b; }
+.card.back { background: linear-gradient(160deg, rgba(255,255,255,.4), rgba(255,255,255,.14)); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 0 0 1px rgba(255,255,255,.5), 0 4px 10px rgba(0,0,0,.3); }
+.card.slot { box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); background: transparent; }
+/* the floating glass sheet */
+#sheet { margin: 0 8px calc(8px + var(--safe-b)); border-radius: 30px; padding: 14px 14px 14px; background: rgba(255,255,255,.09); -webkit-backdrop-filter: blur(30px) saturate(150%); backdrop-filter: blur(30px) saturate(150%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.22), 0 20px 50px rgba(0,0,0,.5); }
+#sheet.mine { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55), inset 0 1px 0 rgba(255,255,255,.3), 0 20px 50px rgba(0,0,0,.5); }
+.who b { color: #fff; font-weight: 800; }
+.who small.str { color: var(--mint); }
+.tmr { color: #fff; }
+.amount { background: rgba(0,0,0,.26); border-radius: 20px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.amount .clrx { border-radius: 999px; background: var(--glass); }
+.rack { background: rgba(0,0,0,.22); border-radius: 24px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.chipbtn { box-shadow: 0 0 0 2.5px var(--chip-ring), 0 6px 12px rgba(0,0,0,.4); }
+.chipbtn:active { box-shadow: 0 0 0 2.5px var(--chip-ring), 0 2px 4px rgba(0,0,0,.4); }
+.quick button { border-radius: 999px; background: var(--glass); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.acts .btn { border-radius: 999px; }
+.acts .fold { background: var(--glass); color: var(--red); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.potline { background: rgba(0,0,0,.26); border-radius: 18px; }
+/* overlays */
+.banner { background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(30px) saturate(150%); backdrop-filter: blur(30px) saturate(150%); border-radius: 28px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 24px 60px rgba(0,0,0,.5); }
+.banner small { color: var(--mint); }
+.plus { color: #fff; }
+.modal { background: rgba(3,10,9,.45); }
+.modal .box { background: rgba(20,40,35,.72); -webkit-backdrop-filter: blur(40px) saturate(150%); backdrop-filter: blur(40px) saturate(150%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 -20px 60px rgba(0,0,0,.4); border-radius: 30px 30px 0 0; }
+@media (min-width: 700px) { .modal .box { border-radius: 30px; } }
+.menu button { border-bottom-color: rgba(255,255,255,.1); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.qrwrap { border-radius: 22px; }
+#toast { background: rgba(255,255,255,.16); border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 12px 30px rgba(0,0,0,.4); }
+#netBadge { background: rgba(229,72,77,.85); color: #fff; box-shadow: none; }
+.hands li::before { color: var(--mint); }
+.spinner i { background: #fff; }
+@media (max-height: 680px) { #sheet { margin: 0 6px calc(6px + var(--safe-b)); padding: 10px; border-radius: 24px; } }
+#potAmt:empty { display: none; }

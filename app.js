@@ -105,7 +105,7 @@ const COLORS = { 1: ['#e2e8f0', '#0f172a'], 5: ['#dc2626', '#fff'], 25: ['#16a34
 const TOKEN = { red: ['#fb7185', '#be123c'], blue: ['#60a5fa', '#1d4ed8'], green: ['#4ade80', '#15803d'], black: ['#64748b', '#1e293b'], purple: ['#c084fc', '#7e22ce'], orange: ['#fdba74', '#ea580c'], pink: ['#f9a8d4', '#db2777'], teal: ['#5eead4', '#0f766e'], ivory: ['#f1f5f9', '#94a3b8'], yellow: ['#fde047', '#ca8a04'] };
 const chipLabel = d => d >= 1000 ? (d / 1000) + 'K' : String(d);
 function chipFace(fill, ink, label, fs, cls = '') {
-  return `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${fill}"/><circle cx="50" cy="50" r="43" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="11.25 22.5" opacity=".95"/><circle cx="50" cy="50" r="33" fill="${fill}"/><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/><circle cx="50" cy="50" r="50" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/><text x="50" y="${50 + fs * 0.35}" text-anchor="middle" font-family="Barlow Semi Condensed,Barlow,sans-serif" font-weight="700" font-size="${fs}" fill="${ink}" letter-spacing="-1">${label}</text></svg>`;
+  return `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${fill}"/><circle cx="50" cy="50" r="43" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="11.25 22.5" opacity=".95"/><circle cx="50" cy="50" r="33" fill="${fill}"/><circle cx="50" cy="50" r="33" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/><circle cx="50" cy="50" r="50" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/><text x="50" y="${50 + fs * 0.35}" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="700" font-size="${fs}" fill="${ink}" letter-spacing="-1">${label}</text></svg>`;
 }
 function chipSVG(d) { const [c, t] = COLORS[d] || ['#888', '#fff']; const lab = chipLabel(d); return chipFace(c, t, lab, lab.length > 3 ? 24 : lab.length > 2 ? 27 : 32); }
 const initials = name => { const w = String(name || '?').trim().split(/\s+/); return esc(((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase()); };
@@ -113,7 +113,7 @@ let gid = 0;
 function tokenSVG(av, name) {
   const [a, b] = TOKEN[av] || TOKEN.red; const i = initials(name); const id = 'g' + (++gid);
   const ink = av === 'ivory' || av === 'yellow' ? '#0b0f17' : '#fff';
-  return `<svg class="tok" viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#${id})"/><circle cx="50" cy="50" r="49" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/><text x="50" y="${i.length > 1 ? 61 : 63}" text-anchor="middle" font-family="Barlow Semi Condensed,Barlow,sans-serif" font-weight="700" font-size="${i.length > 1 ? 34 : 40}" fill="${ink}" letter-spacing="-1">${i}</text></svg>`;
+  return `<svg class="tok" viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#${id})"/><circle cx="50" cy="50" r="49" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/><text x="50" y="${i.length > 1 ? 61 : 63}" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="700" font-size="${i.length > 1 ? 34 : 40}" fill="${ink}" letter-spacing="-1">${i}</text></svg>`;
 }
 function pileHTML(n, maxStacks = 4) {
   if (!n) return '';
@@ -1114,7 +1114,7 @@ function posterPNG(code, url) {
   x.fillStyle = '#0b6b43'; x.beginPath(); x.ellipse(W / 2, H + 160, W * 0.75, 560, 0, 0, Math.PI * 2); x.fill();
   x.strokeStyle = '#151b25'; x.lineWidth = 34; x.stroke();
   x.fillStyle = '#f1f5f9'; x.textAlign = 'center'; x.font = '700 110px "Inter Tight", sans-serif'; x.fillText('Chip Table', W / 2, 160);
-  x.fillStyle = '#f5a524'; x.font = '600 40px Inter, sans-serif'; x.fillText('Scan to take a seat', W / 2, 230);
+  x.fillStyle = '#8ef0c4'; x.font = '600 40px Figtree, sans-serif'; x.fillText('Scan to take a seat', W / 2, 230);
   const s = 640; x.fillStyle = '#ffffff'; x.fillRect((W - s) / 2 - 20, 280, s + 40, s + 40);
   x.imageSmoothingEnabled = false; x.drawImage(qr, (W - s) / 2, 300, s, s);
   x.fillStyle = '#e2e8f0'; x.font = '600 30px Inter, sans-serif'; x.fillText('Whoever scans first is the host', W / 2, 1050);
