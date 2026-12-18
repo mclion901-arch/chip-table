@@ -265,7 +265,10 @@ function setState(n, o, env) {
 }
 async function dispatch(type, data = {}, quiet = false) {
   if (!me) return false;
-  const a = { id: rid(10), type, by: me, ts: Math.max(Date.now(), (S?.ts || 0) + 1), ...data };
+  // on one passed-around phone, this phone does the card work for every player at the table
+  const { as, ...rest } = data;
+  const by = ui.local && as ? as : me;
+  const a = { id: rid(10), type, by, ts: Math.max(Date.now(), (S?.ts || 0) + 1), ...rest };
   let r = E.apply(S, a);
   if (typeof r === 'string') { if (!quiet && r !== 'stale') { toast(r); buzz(60); } return false; }
   const env = ui.local ? null : await signEnv(a);
@@ -283,6 +286,7 @@ function onFx(m) {
 }
 let renderQueued = false;
 function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; if (S) render(null, S); }); }
+addEventListener('resize', scheduleRender);
 
 function routeAfterState(o) {
   if (!S) return;
@@ -329,7 +333,7 @@ async function drive() {
         const input = v.step === 0 ? C.DECK : v.deck;
         const out = await powAll(input, e);
         for (let i = out.length - 1; i > 0; i--) { const j = X.randInt(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
-        if (S.hand === hand && S.gid === gid && S.v && S.v.stage === stage && S.v.step === step) await dispatch('shuffle', { deck: out }, true);
+        if (S.hand === hand && S.gid === gid && S.v && S.v.stage === stage && S.v.step === step) await dispatch('shuffle', { deck: out, as: actor }, true);
         continue;
       }
       if (['holes', 'flop', 'turn', 'river'].includes(stage) && myParts().includes(actor)) {
@@ -337,7 +341,7 @@ async function drive() {
         const need = E.needs(S, actor);
         const outs = await powAll(need.map(k => v.cur[k]), d);
         const vals = {}; need.forEach((k, i) => { vals[k] = outs[i]; });
-        if (S.v && S.v.stage === stage && S.v.step === step) await dispatch('unlock', { vals, base: E.baseOf(S.v, need) }, true);
+        if (S.v && S.v.stage === stage && S.v.step === step) await dispatch('unlock', { vals, base: E.baseOf(S.v, need), as: actor }, true);
         continue;
       }
       // folded: unlock the rest of the board ahead of time so the hand doesn't need this phone
@@ -351,14 +355,14 @@ async function drive() {
             const { d } = handKey(pid);
             const outs = await powAll(fut.map(k => S.v.cur[k]), d);
             const vals = {}; fut.forEach((k, i) => { vals[k] = outs[i]; });
-            if (S.v) await dispatch('prekey', { vals, base: E.baseOf(S.v, fut) }, true);
+            if (S.v) await dispatch('prekey', { vals, base: E.baseOf(S.v, fut), as: pid }, true);
           }
         }
       }
       if (S.v && S.v.stage === 'show') {
         for (const pid of myParts()) {
           const p = E.byId(S, pid);
-          if (p && E.live(p) && S.v && !S.v.shown[pid]) await dispatch('show', { d: C.toHex(handKey(pid).d) }, true);
+          if (p && E.live(p) && S.v && !S.v.shown[pid]) await dispatch('show', { d: C.toHex(handKey(pid).d), as: pid }, true);
         }
       }
     } while (driveAgain);
@@ -584,6 +588,15 @@ $('#watchBtn').onclick = () => {
 /* =====================================================================
    GAME TABLE
    ===================================================================== */
+/** How far from the middle seats and bets sit, so seats stay inside the table area on short screens. */
+function radii() {
+  const r = $('#tableArea').getBoundingClientRect();
+  const W = r.width || 400, H = r.height || 500;
+  // a seat reaches about 78px above (or below) its avatar's centre with its name plate
+  const ry = Math.max(0.22, Math.min(0.37, 0.5 - ($('#tableArea').classList.contains('crowd') ? 62 : 78) / H));
+  const rx = Math.max(0.3, Math.min(0.37, 0.5 - 50 / W));
+  return { rx, ry, bx: rx * 0.7, by: ry * 0.52, H: r.height };
+}
 function seatXY(k, N, myk, rx = 0.37, ry = 0.385) {
   const a = Math.PI / 2 + (k - myk) * 2 * Math.PI / N;
   return [50 + Math.cos(a) * rx * 100, 50 + Math.sin(a) * ry * 100, a];
@@ -594,7 +607,8 @@ function mySlot() { const p = mine(); return ui.local ? (E.byId(S, S.turn)?.seat
 function anchor(p, kind) {
   const r = $('#tableArea').getBoundingClientRect();
   if (kind === 'pot') { const pr = $('#potPile').getBoundingClientRect(); return { x: pr.left + pr.width / 2, y: pr.top + pr.height / 2 || r.top + r.height * 0.5 }; }
-  const [x, y] = seatXY(p.seat, S.cfg.seats, mySlot(), kind === 'bet' ? 0.22 : 0.37, kind === 'bet' ? 0.22 : 0.385);
+  const R = radii();
+  const [x, y] = seatXY(p.seat, S.cfg.seats, mySlot(), kind === 'bet' ? R.bx : R.rx, kind === 'bet' ? R.by : R.ry);
   return { x: r.left + r.width * x / 100, y: r.top + r.height * y / 100 };
 }
 
@@ -602,10 +616,10 @@ function render(o, n) {
   if (!n || ui.screen !== 'game') return;
   const N = n.cfg.seats, myk = mySlot();
   const active = E.handActive(n);
-  $('#tName').textContent = n.cfg.name;
   $('#handsBtn').classList.toggle('hide', !n.cfg.cheat);
   updateClock();
-  $('#tableArea').classList.toggle('crowd', E.seated(n).length >= 7 || (N >= 7 && innerWidth < 400));
+  $('#tableArea').classList.toggle('crowd', E.seated(n).length >= 7 || (N >= 7 && innerWidth < 400) || $('#tableArea').clientHeight < 300);
+  const R = radii();
   const ids = new Set();
   const winners = new Set(n.street === 'idle' && n.last ? n.last.ids : []);
   const selecting = n.street === 'showdown' && !n.v ? (n.pots.find(pt => !pt.won)?.el || []) : [];
@@ -619,9 +633,10 @@ function render(o, n) {
       const bet = document.createElement('div'); bet.className = 'bet'; bet.dataset.id = p.id; el._bet = bet;
       $('#seats').append(bet, el); seatEls.set(p.id, el); el._stack = p.stack;
     }
-    const [x, y] = seatXY(p.seat, N, myk);
+    const [x, y] = seatXY(p.seat, N, myk, R.rx, R.ry);
     el.style.left = x + '%'; el.style.top = y + '%';
     el.classList.toggle('up', y < 45);
+    el.classList.toggle('right', x > 58);
     const tk = p.av + '|' + p.name;
     if (el._tk !== tk) { el.querySelector('.tokwrap').innerHTML = tokenSVG(p.av, p.name); el._tk = tk; }
     el.querySelector('.nm').textContent = p.name;
@@ -654,7 +669,7 @@ function render(o, n) {
     } else { if (hole._k) { hole.innerHTML = ''; hole._k = ''; } hn.textContent = ''; }
     const ghost = (p.id === controlledActor()?.id) && ui.add > 0 && n.turn === p.id;
     const shownBet = ghost ? p.bet + ui.add : p.bet;
-    const [bx, by] = seatXY(p.seat, N, myk, 0.22, 0.22);
+    const [bx, by] = seatXY(p.seat, N, myk, R.bx, R.by);
     el._bet.style.left = bx + '%'; el._bet.style.top = by + '%';
     el._bet.classList.toggle('ghost', ghost);
     const blindTag = !ghost && n.street === 'preflop' && !p.acted && (p.id === n.sbId ? 'SB ' : p.id === n.bbId ? 'BB ' : '');
@@ -664,9 +679,9 @@ function render(o, n) {
   const d = n.players.find(p => p.seat === n.dseat);
   const db = $('#dbtn');
   if (d && n.hand > 0) {
-    const [sx, sy] = seatXY(d.seat, N, myk);
-    // to the left of the player's chip (their cards sit on the right), nudged toward the middle
-    db.style.left = (sx - (n.cfg.seats > 6 ? 10 : 12)) + '%'; db.style.top = (sy + (sy < 50 ? 5 : -5)) + '%';
+    // in front of the player, a little to one side of their bet
+    const a = Math.PI / 2 + (d.seat - myk) * 2 * Math.PI / N + (N > 6 ? 0.34 : 0.42);
+    db.style.left = (50 + Math.cos(a) * R.rx * 0.74 * 100) + '%'; db.style.top = (50 + Math.sin(a) * R.ry * 0.7 * 100) + '%';
     db.classList.remove('hide');
   } else db.classList.add('hide');
   // community cards (virtual)
@@ -674,7 +689,8 @@ function render(o, n) {
   const bEl = $('#board');
   const isV = n.cfg.mode === 'virtual' && (active || (n.vlast && n.street === 'idle'));
   bEl.classList.toggle('hide', !isV || !board.length);
-  $('#stamp').classList.toggle('hide', isV && board.length > 0);
+  // on a short table the street name gives way to the bets; the board or the dealing hint says the same
+  $('#stamp').classList.toggle('hide', (isV && board.length > 0) || (active && R.H < 370));
   if (isV) {
     const key = board.join(',');
     if (bEl._k !== key) {
@@ -686,8 +702,8 @@ function render(o, n) {
   }
   const collected = E.potCollected(n), total = E.isBetting(n) ? E.potTotal(n) : collected;
   $('#potPile').innerHTML = pileHTML(collected, 5);
-  const pa = $('#potAmt'), ptxt = total ? 'Pot ' + fmt(total) : '';
-  if (pa.textContent !== ptxt) { pa.textContent = ptxt; pa.classList.remove('bump'); void pa.offsetWidth; pa.classList.add('bump'); }
+  const pa = $('#potAmt'), ptxt = total ? fmt(total) : '';
+  if (pa.dataset.v !== ptxt) { pa.dataset.v = ptxt; pa.innerHTML = total ? `<small>Pot</small>${ptxt}` : ''; pa.classList.remove('bump'); void pa.offsetWidth; pa.classList.add('bump'); }
   const dealer = d ? d.name : '';
   const stName = { idle: n.hand ? '' : 'Ready when you are', preflop: 'Pre-flop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Showdown' }[n.street] || '';
   let hint;
@@ -701,14 +717,16 @@ function render(o, n) {
   } else {
     hint = {
       idle: n.hand ? '' : (n.cfg.mode === 'virtual' ? 'The app will deal' : 'Waiting for the first deal'),
-      preflop: `${dealer} deals two cards to everyone`, flop: `${dealer}: burn one, turn three`, turn: `${dealer}: burn one, turn one`, river: `${dealer}: burn one, turn the last card`,
-      showdown: n.runout ? 'Everyone’s all in. Deal the rest of the board, then show' : 'Show your cards',
+      preflop: `${dealer} deals 2 cards each`, flop: `${dealer}: burn 1, turn 3`, turn: `${dealer}: burn 1, turn 1`, river: `${dealer}: burn 1, turn 1`,
+      showdown: n.runout ? 'All in: deal the rest, then show' : 'Show your cards',
     }[n.street] || '';
   }
   const stamp = $('#stamp');
   if (stamp.textContent !== stName) { stamp.textContent = stName; stamp.classList.remove('pop'); void stamp.offsetWidth; stamp.classList.add('pop'); }
   $('#hint').textContent = hint;
   renderSheet(o, n);
+  // the sheet can change height: place the seats again for the new space
+  if ($('#tableArea').getBoundingClientRect().height !== R.H) scheduleRender();
   updateTimers();
   if (o) runFx(o, n);
 }
@@ -722,17 +740,18 @@ function tween(el, from, to) {
 function updateClock() {
   if (!S || ui.screen !== 'game') return;
   const b = E.blinds(S);
-  let txt = `Blinds ${fmt(b.sb)}/${fmt(b.bb)}`;
+  const bt = `${fmt(b.sb)}/${fmt(b.bb)}`;
+  if ($('#tBlinds').textContent !== bt) $('#tBlinds').textContent = bt;
+  // blinds going up: a short countdown beside them
+  let clk = '';
   if (S.cfg.levelMins) {
-    if (S.paused) txt += ', <span class="clock">clock paused</span>';
-    else if (!S.levelAt) txt += `, up every ${S.cfg.levelMins} min`;
-    else {
+    if (S.paused) clk = 'paused';
+    else if (S.levelAt) {
       const left = S.levelAt + S.cfg.levelMins * 60000 - Date.now();
-      const nb = E.blindsAt(S.cfg, (S.level || 0) + 1);
-      txt += left <= 0 ? `, <span class="clock">${nb.sb}/${nb.bb} next hand</span>` : `, up in <span class="clock">${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}</span>`;
+      clk = left <= 0 ? 'up next hand' : `↑ ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
     }
   }
-  $('#tSub').innerHTML = txt;
+  $('#tClock').textContent = clk;
 }
 setInterval(updateClock, 1000);
 
@@ -859,7 +878,6 @@ let sheetKey = '';
 function renderSheet(o, n) {
   const sh = $('#sheet');
   if (ui.watch) { sh.innerHTML = ''; return; }
-  if (sh.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && o && o.turn === n.turn) return;
   const actor = controlledActor();
   const key = [n.street, n.turn, actor?.id, n.hand, n.v?.stage].join('|');
   const changed = key !== sheetKey; sheetKey = key;
@@ -886,45 +904,51 @@ function strengthHTML(pid, n) {
   if (n.cfg.mode !== 'virtual' || !n.cfg.cheat) return '';
   const cards = holeCards(pid, n); const board = boardOf(n);
   if (!cards || (ui.local ? ui.localPeek !== pid : !ui.peek)) return '';
+  let t;
   if (!board.length) {
     const [a, b] = cards; const pair = C.rankOf(a) === C.rankOf(b), suited = C.suitOf(a) === C.suitOf(b);
-    return `<small class="str">${pair ? 'A pocket pair' : suited ? 'Suited cards' : 'Two different suits'}</small>`;
-  }
-  return `<small class="str">You have ${esc(C.evaluate([...cards, ...board]).name.toLowerCase())}</small>`;
+    t = pair ? 'Pocket pair' : suited ? 'Suited' : '';
+  } else { t = C.evaluate([...cards, ...board]).name.split(',')[0]; t = t[0].toUpperCase() + t.slice(1); }
+  return t ? `<small class="str">${esc(t)}</small>` : '';
 }
-function meLine(n) {
+const CHIP_ICON = '<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21"/></svg>';
+const stackHTML = (v, id = '') => `<div class="mystack" aria-label="${fmt(v)} chips">${CHIP_ICON}<span class="num"${id ? ` id="${id}"` : ''}>${fmt(v)}</span></div>`;
+/** The top row of the sheet: my cards, a headline, and my chips. */
+function meRow(n, title = '', sub = '') {
   const p = mine();
-  if (ui.local) { const k = E.seated(n).length; return `<div class="who">Pass the phone<small>${k} player${k === 1 ? '' : 's'} at the table</small></div>`; }
-  if (!p) return `<div class="who">You’re watching<small>${isHost() ? 'You’re the host' : ''}</small></div><button class="btn gold" data-do="sit">Take a seat</button>`;
+  const who = (t, x) => `<div class="who">${t ? `<b>${t}</b>` : ''}${x}</div>`;
+  if (ui.local) return who(title || 'Pass the phone', sub ? `<small>${sub}</small>` : '');
+  if (!p) return who(title || 'You’re watching', sub ? `<small>${sub}</small>` : '') + `<button class="btn gold" data-do="sit">Take a seat</button>`;
   const busted = p.stack === 0 && !(E.handActive(n) && p.inHand && !p.folded);
-  const status = p.out ? 'Sitting out' : busted ? 'Out of chips' : p.rb ? `Rebuy of ${fmt(p.rb)} after this hand` : E.handActive(n) && !p.inHand ? 'You’re in from the next hand' : E.handActive(n) && p.folded ? 'You folded' : (isHost() ? 'You’re the host' : '');
-  return `${myCardsHTML(me, n)}<div class="who"><span class="mtok">${tokenSVG(p.av, p.name)}</span>${esc(p.name)}<small>${status}</small>${strengthHTML(me, n)}</div>
+  const status = p.out ? 'Sitting out' : busted ? 'Out of chips' : p.rb ? `Rebuy of ${fmt(p.rb)} next hand` : E.handActive(n) && !p.inHand ? 'You’re in next hand' : E.handActive(n) && p.folded ? 'You folded' : '';
+  const line = sub || status;
+  return `${myCardsHTML(me, n)}${who(title, (line ? `<small>${line}</small>` : '') + strengthHTML(me, n))}
     ${busted && (n.cfg.rebuys || isHost()) ? `<button class="btn gold" data-do="rebuy">Rebuy ${fmt(n.cfg.start)}</button>` : ''}
-    <div class="mystack"><span class="num">${fmt(p.stack)}</span><small>your chips</small></div>`;
+    ${stackHTML(p.stack)}`;
 }
 function waitSheet(n) {
-  if (E.dealing(n)) return `<div class="srow">${meLine(n)}</div><div class="srow"><div class="who"><small>${esc($('#hint').textContent || 'Dealing…')}</small></div></div>`;
+  if (E.dealing(n)) return `<div class="srow">${meRow(n, esc($('#hint').textContent || 'Dealing…'))}</div>`;
   const t = E.byId(n, n.turn);
   const dl = E.deadline(n);
-  const owe = n.cb - (t?.bet || 0);
-  return `<div class="srow">${meLine(n)}</div>
-  <div class="srow"><div class="who">Waiting for <b>${esc(t?.name)}</b><small>${owe > 0 ? `${fmt(owe)} to call` : 'can check or bet'}</small></div>
-  <span class="tmr" id="tmr"></span>
-  ${isHost() && !dl ? `<button class="btn ghost" data-do="clock">30s timer</button>` : ''}
-  ${t && !isGuest(t.id) && isOnline(t.id) && !isHost() ? `<button class="btn ghost" data-do="nudge">Nudge</button>` : ''}
-  ${t && isHost() && !isOnline(t.id) && !isGuest(t.id) ? `<button class="btn ghost" data-do="actfor">Play for them</button>` : ''}</div>`;
+  const extra = [
+    isHost() && !dl ? `<button class="btn ghost" data-do="clock">30s timer</button>` : '',
+    t && !isGuest(t.id) && isOnline(t.id) && !isHost() ? `<button class="btn ghost" data-do="nudge">Nudge</button>` : '',
+    t && isHost() && !isOnline(t.id) && !isGuest(t.id) ? `<button class="btn ghost" data-do="actfor">Play for them</button>` : '',
+  ].join('');
+  return `<div class="srow">${meRow(n, `${esc(t?.name)}’s turn`)}<span class="tmr" id="tmr"></span></div>
+  ${extra ? `<div class="srow extra">${extra}</div>` : ''}`;
 }
 function idleSheet(n) {
   const enough = E.seated(n).filter(p => p.stack > 0 && !p.out).length >= 2;
   const canDeal = !!mine() || isHost() || ui.local;
   const nd = n.nextDealer ? E.byId(n, n.nextDealer) : E.nextFrom(n, n.dseat, p => p.stack > 0 && !p.out && !p.gone);
   const canShow = !ui.local && n.vlast && n.vlast.parts.includes(me) && !n.vlast.shown[me] && holeCards(me, n);
-  return `<div class="srow">${meLine(n)}</div>
-  ${canShow ? `<div class="srow"><button class="btn ghost" data-do="showmine" style="flex:1">Show my cards to the table</button></div>` : ''}
-  ${ui.local && !enough ? `<div class="srow"><button class="btn gold big" data-do="addlocal">Add players</button></div>
-  <div class="srow"><small class="mute" style="flex:1;text-align:center">You need at least two players with chips.</small></div>` : ''}
-  ${canDeal && !(ui.local && !enough) ? `<div class="srow"><button class="btn gold big" data-do="deal" ${enough ? '' : 'disabled'}>${enough ? (n.hand ? 'Deal next hand' : 'Deal first hand') : 'Waiting for players…'}</button></div>
-  <div class="srow"><small class="mute" style="flex:1;text-align:center">${enough && nd ? `${esc(nd.name)} has the button. Blinds ${E.blinds(n).sb}/${E.blinds(n).bb}.` : 'Friends scan the same QR code to join.'}</small></div>` : ''}`;
+  const who = enough && nd ? (n.cfg.mode === 'virtual' ? `${esc(nd.name)} has the button` : `${esc(nd.name)} deals`) : '';
+  return `<div class="srow">${meRow(n, '', ui.local ? '' : who)}</div>
+  ${canShow ? `<div class="srow"><button class="btn ghost" data-do="showmine" style="flex:1">Show my cards</button></div>` : ''}
+  ${ui.local && !enough ? `<div class="srow"><button class="btn gold big" data-do="addlocal">Add players</button></div>` : ''}
+  ${canDeal && !(ui.local && !enough) ? `<div class="srow"><button class="btn gold big" data-do="deal" ${enough ? '' : 'disabled'}>${enough ? (n.hand ? 'Deal next hand' : 'Deal first hand') : 'Waiting for players…'}${ui.local && who ? `<small>${who}</small>` : ''}</button></div>
+  ${!enough && !ui.local ? `<div class="srow"><small class="mute note">Friends scan the same QR code to join</small></div>` : ''}` : ''}`;
 }
 function showdownSheet(n) {
   const pi = n.pots.findIndex(pt => !pt.won); const pt = n.pots[pi];
@@ -932,36 +956,36 @@ function showdownSheet(n) {
   const many = n.pots.filter(x => x.el.length > 1).length > 1;
   const sel = ui.sel.filter(id => pt.el.includes(id));
   const names = sel.map(id => E.byId(n, id)?.name);
-  return `<div class="srow"><div class="who"><b>Who won${many ? (pi === 0 ? ' the main pot' : ` side pot ${pi}`) : ''}?</b><small>Tap the winner on the table, or below. Tap two or more to split.</small></div></div>
-  <div class="potline"><span class="num">${fmt(pt.amt)}</span> <span class="names">between ${pt.el.map(id => esc(E.byId(n, id)?.name)).join(', ')}</span></div>
+  return `<div class="srow"><div class="who"><b>Who won${many ? (pi === 0 ? ' the main pot' : ` side pot ${pi}`) : ''}?</b><small>Tap two or more to split</small></div>${stackHTML(pt.amt)}</div>
   <div class="srow winners">${pt.el.map(id => { const p = E.byId(n, id); return `<button class="btn ${sel.includes(id) ? 'gold' : ''}" data-win="${esc(id)}">${esc(p.name)}</button>`; }).join('')}</div>
   <div class="srow"><button class="btn gold big" data-do="award" ${sel.length ? '' : 'disabled'}>${sel.length ? (sel.length > 1 ? `Split ${fmt(pt.amt)} ${names.length} ways` : `Pay ${fmt(pt.amt)} to ${esc(names[0])}`) : 'Pick the winner'}</button></div>`;
 }
 function vShowSheet(n) {
   const waiting = n.players.filter(p => E.live(p) && !n.v.shown[p.id]);
-  return `<div class="srow">${meLine(n)}</div><div class="srow"><div class="who">Showing hands<small>${waiting.length ? 'Waiting for ' + waiting.map(p => esc(p.name)).join(', ') : ''}</small></div>
-  ${isHost() && waiting.some(p => !isOnline(p.id)) ? `<button class="btn ghost" data-do="forfeit">Forfeit offline hands</button>` : ''}</div>`;
+  return `<div class="srow">${meRow(n, 'Showing hands', waiting.length ? 'Waiting for ' + waiting.map(p => esc(p.name)).join(', ') : '')}</div>
+  ${isHost() && waiting.some(p => !isOnline(p.id)) ? `<div class="srow extra"><button class="btn ghost" data-do="forfeit">Forfeit offline hands</button></div>` : ''}`;
 }
 function stuckSheet(n) {
   return `<div class="srow"><div class="who"><b>This hand can’t continue</b><small>${esc(n.v.bad || '')}</small></div></div>
-  ${isHost() ? `<div class="srow"><button class="btn gold big" data-do="cancel">Cancel the hand and return the chips</button></div>` : ''}`;
+  ${isHost() ? `<div class="srow"><button class="btn gold big" data-do="cancel">Cancel hand, return chips</button></div>` : ''}`;
 }
 function closedSheet() {
-  return `<div class="srow"><div class="who"><b>Game over</b><small>Thanks for playing</small></div><button class="btn" data-do="ledger">Results</button><button class="btn gold" data-do="newgame">New game</button></div>`;
+  return `<div class="srow"><div class="who"><b>Game over</b></div><button class="btn" data-do="ledger">Results</button><button class="btn gold" data-do="newgame">New game</button></div>`;
 }
+const KEYPAD_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>';
+const CLEAR_ICON = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 function turnSheet(n, p) {
   const owe = Math.min(n.cb - p.bet, p.stack);
   const d = E.denoms(E.blinds(n).sb, E.blinds(n).bb);
   const raiseOK = E.canRaise(n, p);
   const forOther = ui.local || p.id !== me;
   const hidden = ui.local && ui.localPeek !== p.id && n.cfg.mode === 'virtual';
-  return `<div class="srow">${myCardsHTML(p.id, n)}<div class="who">${forOther ? `<b>${esc(p.name)}’s turn</b><small>${ui.local ? (n.cfg.mode === 'virtual' && hidden ? 'Pass the phone, then tap the cards to look' : 'Pass the phone') : 'You’re playing for them'}</small>` : `<b>Your turn</b><small>${owe > 0 ? `${fmt(owe)} to call` : 'Nothing to call'}</small>`}${strengthHTML(p.id, n)}</div>
-    <span class="tmr" id="tmr"></span>
-    <div class="mystack"><span class="num" id="myStackNum">${fmt(p.stack)}</span><small>${forOther ? 'their' : 'your'} chips</small></div></div>
-  ${raiseOK ? `<div class="srow"><div class="amount" id="amountBox"><div><div class="lbl" id="amtLbl"></div><div class="val" id="amtVal"></div></div><div class="swipe" id="amtHint"></div></div></div>
-  <div class="rack" id="tray">${d.map(v => `<button class="chipbtn" data-chip="${v}" aria-label="Add ${v}">${chipSVG(v)}</button>`).join('')}</div>
-  <div class="srow quick"><button data-q="min">Min</button><button data-q="half">½ pot</button><button data-q="pot">Pot</button><button data-q="all">All in</button></div>`
-    : (p.acted && owe > 0 ? `<p class="mute" style="font-size:14px;margin-top:8px">That all-in was smaller than a full raise, so you can call or fold but not raise.</p>` : '')}
+  const sub = forOther ? (ui.local ? (hidden ? 'Tap the cards to look' : '') : 'You’re playing for them') : '';
+  return `<div class="srow">${myCardsHTML(p.id, n)}<div class="who"><b>${forOther ? `${esc(p.name)}’s turn` : 'Your turn'}</b>${sub ? `<small>${sub}</small>` : ''}${strengthHTML(p.id, n)}</div>
+    <span class="tmr" id="tmr"></span>${stackHTML(p.stack, 'myStackNum')}</div>
+  ${raiseOK ? `<div class="rack" id="tray">${d.map(v => `<button class="chipbtn" data-chip="${v}" aria-label="Add ${v}">${chipSVG(v)}</button>`).join('')}</div>
+  <div class="srow quick"><button class="ic" data-q="type" aria-label="Type an amount">${KEYPAD_ICON}</button><button data-q="min">Min</button><button data-q="half">½ pot</button><button data-q="pot">Pot</button><button data-q="all">All in</button><button class="ic" data-q="clr" id="clrBtn" aria-label="Clear the chips" disabled>${CLEAR_ICON}</button></div>`
+    : (p.acted && owe > 0 ? `<p class="mute note">The all-in was less than a full raise: call or fold.</p>` : '')}
   <div class="srow acts"><button class="btn fold" data-do="fold">Fold</button><button class="btn gold" id="primary" data-do="primary"></button></div>`;
 }
 function betMath() {
@@ -982,12 +1006,7 @@ function updateBetUI() {
   const m = betMath(); if (!m) return;
   const btn = $('#primary');
   if (btn) { btn.textContent = m.pr.label; btn.disabled = !!m.pr.off; btn.classList.toggle('allin', !!m.pr.allin); }
-  const lbl = $('#amtLbl');
-  if (lbl) {
-    lbl.textContent = ui.add ? (S.cb ? 'Raise to' : 'Bet') + (m.pr.off ? '' : ', or swipe up') : (m.owe > 0 ? 'Tap chips to raise' : 'Tap chips to bet');
-    $('#amtVal').textContent = ui.add ? fmt(m.total) : (m.owe > 0 ? 'Call ' + fmt(m.owe) : 'Check');
-    $('#amtHint').innerHTML = ui.add ? '<button class="clrx" data-q="clr">Clear</button>' : 'Tap to<br>type it';
-  }
+  const clr = $('#clrBtn'); if (clr) clr.disabled = !ui.add;
   $$('#tray .chipbtn').forEach(b => { b.disabled = ui.add >= m.p.stack; });
   const sn = $('#myStackNum'); if (sn) sn.textContent = fmt(m.p.stack - ui.add);
   const el = seatEls.get(m.p.id);
@@ -1000,7 +1019,7 @@ function updateBetUI() {
 function setAdd(v, shake) {
   const m = betMath(); if (!m) return;
   const nv = Math.max(0, Math.min(m.p.stack, Math.round(v)));
-  if ((shake || nv !== v) && v > 0) { const a = $('#amountBox'); if (a) { a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); buzz(40); } }
+  if ((shake || nv !== v) && v > 0) { const a = $('#primary'); if (a) { a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); buzz(40); } }
   ui.add = nv; updateBetUI();
 }
 async function doPrimary(fromSwipe) {
@@ -1024,6 +1043,7 @@ $('#sheet').addEventListener('click', async e => {
   }
   if (b.dataset.q) {
     const m = betMath(); if (!m) return; snd.click();
+    if (b.dataset.q === 'type') return editAmount();
     const pot = E.potTotal(S), unit = E.denoms(m.b.sb, m.b.bb)[0];
     const r = x => Math.max(m.minTo, Math.round(x / unit) * unit);
     const to = { min: m.minTo, half: r(S.cb + (pot + m.owe) / 2), pot: r(S.cb + pot + m.owe), all: m.max, clr: m.p.bet }[b.dataset.q];
@@ -1056,33 +1076,15 @@ $('#sheet').addEventListener('click', async e => {
   if (act === 'forfeit') { for (const p of S.players.filter(p => E.live(p) && S.v && !S.v.shown[p.id] && !isOnline(p.id))) await dispatch('forfeit', { pid: p.id }); return; }
   if (act === 'showmine') { const k = hk[`${S.gid}:${S.hand}:${me}`]; if (k) await dispatch('show', { d: k.d }); return; }
 });
-let swipe = null;
-$('#sheet').addEventListener('pointerdown', e => { if (e.target.closest('#amountBox') && !e.target.closest('button')) swipe = { y: e.clientY, x: e.clientX, done: false }; });
-$('#sheet').addEventListener('pointermove', e => {
-  if (!swipe || swipe.done) return;
-  const dy = e.clientY - swipe.y;
-  const box = $('#amountBox'); if (box) box.style.transform = `translateY(${Math.min(0, dy) * 0.4}px)`;
-  if (dy < -55 && ui.add > 0) {
-    swipe.done = true; if (box) box.style.transform = '';
-    const m = betMath(); if (m && !m.pr.off) { const r = box.getBoundingClientRect(); fly({ x: r.left + r.width / 2, y: r.top }, anchor(m.p, 'bet'), m.total, 0, { max: 5 }); }
-    doPrimary(true);
-  }
-});
-const endSwipe = e => {
-  if (!swipe) return; const s = swipe; swipe = null;
-  const box = $('#amountBox'); if (box) box.style.transform = '';
-  if (!s.done && Math.abs(e.clientY - s.y) < 8 && Math.abs(e.clientX - s.x) < 8 && e.target.closest('#amountBox')) editAmount();
-};
-$('#sheet').addEventListener('pointerup', endSwipe);
-$('#sheet').addEventListener('pointercancel', () => { swipe = null; const box = $('#amountBox'); if (box) box.style.transform = ''; });
 function editAmount() {
   const m = betMath(); if (!m) return;
-  const val = $('#amtVal'); if (!val || val.querySelector('input')) return;
-  val.innerHTML = `<input type="number" inputmode="numeric" id="amtIn" min="${m.minTo}" max="${m.max}" value="${ui.add ? m.total : m.minTo}" aria-label="${S.cb ? 'Raise to' : 'Bet'}">`;
-  $('#amtLbl').textContent = (S.cb ? 'Raise to' : 'Bet') + ` (${fmt(m.minTo)} to ${fmt(m.max)})`;
+  const word = S.cb ? 'Raise to' : 'Bet';
+  modal(`${head(word)}<input type="number" inputmode="numeric" class="bigin" id="amtIn" min="${m.minTo}" max="${m.max}" value="${ui.add ? m.total : m.minTo}" aria-label="${word}">
+    <p class="mute range">${fmt(m.minTo)} to ${fmt(m.max)}</p><button class="btn gold big" id="amtOk">Done</button>`);
   const inp = $('#amtIn'); inp.focus(); inp.select();
-  inp.addEventListener('blur', () => { const v = +inp.value; setAdd(v ? Math.min(v, m.max) - m.p.bet : 0); });
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+  const done = () => { const v = +inp.value; closeModal(); const now = betMath(); if (now && now.p.id === m.p.id) setAdd(v ? Math.min(v, now.max) - now.p.bet : 0); };
+  $('#amtOk').onclick = done;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(); });
 }
 $('#seats').addEventListener('click', e => {
   const el = e.target.closest('.seat'); if (!el || !S) return;
@@ -1170,23 +1172,35 @@ function openHands() {
 $('#menuBtn').onclick = () => {
   const p = mine(), host = isHost();
   const hostQuiet = S && !ui.local && S.host !== me && p && Date.now() - (S.hostSeen || 0) > 180000 && !isOnline(S.host);
-  const item = (m, t, sub = '', cls = '') => `<button data-m="${m}" class="${cls}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`;
+  const I = {
+    ledger: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+    log: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    rebuy: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    sitout: p && p.out ? '<path d="M8 5.5v13l10.5-6.5z"/>' : '<path d="M9 6v12M15 6v12"/>',
+    seat: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    addlocal: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
+    host: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
+    claim: '<path d="M4 18h16M4.5 8l4 4L12 5l3.5 7 4-4L18 16H6z"/>',
+    sound: ui.sound ? '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
+    watch: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  };
+  const tile = (m, t) => `<button data-m="${m}"><svg viewBox="0 0 24 24">${I[m]}</svg>${t}</button>`;
   modal(`${head(esc(S.cfg.name))}<div class="menu">
-    ${!ui.local ? item('invite', 'Invite players', 'Show the QR code') : ''}
-    ${item('ledger', 'Chip counts and settling up', 'Who’s up, who’s down, who pays whom')}
-    ${S.cfg.cheat ? item('hands', 'Hand rankings') : ''}
-    ${item('log', 'Hand history')}
-    ${S.undo && (host || S.undo.by === me) ? item('undo', `Undo ${esc(S.undo.label)}`) : ''}
-    ${p && !ui.local ? item('rebuy', `Rebuy ${fmt(S.cfg.start)} chips`, S.cfg.rebuys ? '' : 'Rebuys are off') : ''}
-    ${p && !ui.local ? item('sitout', p.out ? 'Deal me back in' : 'Sit out for a bit') : ''}
-    ${p && !ui.local ? item('seat', 'Change seat, name or colour') : ''}
-    ${ui.local ? item('addlocal', 'Add players') : ''}
-    ${host || ui.local ? item('host', 'Host controls', 'Blinds, cards, timer, players, end the game') : ''}
-    ${hostQuiet ? item('claim', 'Become the host', 'The host has been away for a while') : ''}
-    ${item('sound', ui.sound ? 'Sound is on' : 'Sound is off', 'Tap to switch')}
-    ${item('watch', ui.watch ? 'Back to my seat' : 'Table screen mode', ui.watch ? '' : 'For a tablet or laptop in the middle of the table')}
-    ${p && !ui.local ? item('leave', 'Leave the table', 'Your chips count in the results', 'danger') : ''}
-    ${ui.local ? item('exitlocal', 'Close this table', 'Wipes the chip counts', 'danger') : ''}
+    ${tile('ledger', 'Chip counts')}
+    ${tile('log', 'History')}
+    ${S.undo && (host || S.undo.by === me) ? tile('undo', 'Undo') : ''}
+    ${p && !ui.local && (S.cfg.rebuys || host) ? tile('rebuy', 'Rebuy') : ''}
+    ${p && !ui.local ? tile('sitout', p.out ? 'Deal me in' : 'Sit out') : ''}
+    ${p && !ui.local ? tile('seat', 'My seat') : ''}
+    ${ui.local ? tile('addlocal', 'Add players') : ''}
+    ${host || ui.local ? tile('host', 'Host') : ''}
+    ${hostQuiet ? tile('claim', 'Be the host') : ''}
+    ${tile('sound', ui.sound ? 'Sound on' : 'Muted')}
+    ${tile('watch', ui.watch ? 'My seat view' : 'TV mode')}
+  </div>
+  ${p && !ui.local ? '<button class="menu-exit" data-m="leave">Leave the table</button>' : ''}
+  ${ui.local ? '<button class="menu-exit" data-m="exitlocal">Close this table</button>' : ''}
   </div>`, e => {
     const b = e.target.closest('[data-m]'); if (!b) return;
     const m = b.dataset.m;
@@ -1231,10 +1245,16 @@ function openLedger(final) {
   const eg = $('#endG'); if (eg) eg.onclick = () => { closeModal(); confirmBox('End the game for everyone? Results stay up, and the next person to scan can start a new game.', 'End game', () => dispatch('end')); };
 }
 function pillsHTML(id, opts, cur) { return `<div class="pills radio" id="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`; }
-function openHost() {
+function openHost(openId) {
   const c = S.cfg, active = E.handActive(S);
   modal(`${head('Host controls')}
-    <h3>Table</h3>
+    <h3>Players</h3>
+    ${E.seated(S).map(p => `<details class="prow" ${p.id === openId ? 'open' : ''}><summary><span class="mtok">${tokenSVG(p.av, p.name)}</span><span class="pinfo"><b>${esc(p.name)}</b>${p.id === S.host ? ' <small class="mute">host</small>' : ''}${!ui.local && !isGuest(p.id) && !isOnline(p.id) ? ' <small class="mute">offline</small>' : ''}</span><span class="num">${fmt(p.stack)}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="ctl"><input type="number" inputmode="numeric" placeholder="chips" id="hp-${esc(p.id)}" aria-label="Chips for ${esc(p.name)}"><button data-h="set" data-id="${esc(p.id)}">Set chips</button><button data-h="rebuy" data-id="${esc(p.id)}">Add a buy-in</button><button data-h="dealer" data-id="${esc(p.id)}">Give the button</button>${p.id !== me && !ui.local && !isGuest(p.id) ? `<button data-h="host" data-id="${esc(p.id)}">Make host</button>` : ''}<button data-h="out" data-id="${esc(p.id)}">${p.out ? 'Deal in' : 'Sit out'}</button><button data-h="kick" data-id="${esc(p.id)}" class="danger">Remove</button></div></details>`).join('')}
+    ${c.mode === 'real' || ui.local ? `<div class="row2" style="margin-top:10px;align-items:end"><label>Add a player without a phone<input id="hcGuest" maxlength="14" placeholder="Name"></label><button class="btn" id="hcAdd">Add</button></div>` : ''}
+    <h3>This hand</h3>
+    <div class="cols2"><button class="btn" id="hcUndo" ${S.undo ? '' : 'disabled'}>Undo last move</button><button class="btn" id="hcCancel" ${active ? '' : 'disabled'}>Cancel the hand</button></div>
+    <h3>Settings</h3>
     <label>Table name<input id="hcName" maxlength="24" value="${esc(c.name)}"></label>
     <div class="row2"><label>Small blind<input id="hcSb" type="number" inputmode="numeric" value="${c.sb}"></label><label>Big blind<input id="hcBb" type="number" inputmode="numeric" value="${c.bb}"></label></div>
     <div class="row2"><label>Buy-in chips<input id="hcStart" type="number" inputmode="numeric" value="${c.start}"></label><label>Money per buy-in<input id="hcCash" type="number" inputmode="decimal" value="${c.cash || ''}" placeholder="optional"></label></div>
@@ -1246,12 +1266,6 @@ function openHost() {
     <label class="switch"><input type="checkbox" id="hcCheat" ${c.cheat ? 'checked' : ''}><span>Hand rankings button</span></label>
     <button class="btn gold" id="hcSave" style="width:100%;margin-top:8px">Save settings</button>
     ${c.levelMins ? `<button class="btn" id="hcPause" style="width:100%;margin-top:8px">${S.paused ? 'Restart the blind clock' : 'Pause the blind clock'}</button>` : ''}
-    <h3>Players</h3>
-    ${E.seated(S).map(p => `<div class="prow"><span class="mtok">${tokenSVG(p.av, p.name)}</span><div><b>${esc(p.name)}</b>${p.id === S.host ? ' <small class="mute">host</small>' : ''}<br><small class="mute">${fmt(p.stack)} chips, bought in for ${fmt(p.buyin)}${!ui.local && !isGuest(p.id) && !isOnline(p.id) ? ', offline' : ''}</small></div>
-      <div class="ctl"><input type="number" inputmode="numeric" placeholder="chips" id="hp-${esc(p.id)}" aria-label="Chips for ${esc(p.name)}"><button data-h="set" data-id="${esc(p.id)}">Set chips</button><button data-h="rebuy" data-id="${esc(p.id)}">Add a buy-in</button><button data-h="dealer" data-id="${esc(p.id)}">Gets the button</button>${p.id !== me && !ui.local && !isGuest(p.id) ? `<button data-h="host" data-id="${esc(p.id)}">Make host</button>` : ''}<button data-h="out" data-id="${esc(p.id)}">${p.out ? 'Deal them in' : 'Sit them out'}</button><button data-h="kick" data-id="${esc(p.id)}">Remove</button></div></div>`).join('')}
-    ${c.mode === 'real' || ui.local ? `<div class="row2" style="margin-top:10px;align-items:end"><label>Add a player without a phone<input id="hcGuest" maxlength="14" placeholder="Name"></label><button class="btn" id="hcAdd">Add</button></div>` : ''}
-    <h3>This hand</h3>
-    <div class="cols2"><button class="btn" id="hcUndo" ${S.undo ? '' : 'disabled'}>Undo last move</button><button class="btn" id="hcCancel" ${active ? '' : 'disabled'}>Cancel the hand</button></div>
     <button class="btn red" id="hcEnd" style="width:100%;margin-top:10px">End the game</button>`, e => {
     const pb = e.target.closest('.pills.radio button'); if (pb) { pb.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === pb)); return; }
     const b = e.target.closest('[data-h]'); if (!b) return;
@@ -1264,7 +1278,7 @@ function openHost() {
       if (h === 'host') { await dispatch('host', { pid: id }); closeModal(); return; }
       if (h === 'out') await dispatch('sitout', { pid: id, out: !p.out });
       if (h === 'kick') return confirmBox(`Remove ${esc(p.name)}? Their chips count in the results.`, 'Remove', () => dispatch('leave', { pid: id }));
-      openHost();
+      openHost(id);
     })();
   });
   $('#hcSave').onclick = async () => {
